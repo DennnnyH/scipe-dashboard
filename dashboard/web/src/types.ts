@@ -1,5 +1,5 @@
 export type HealthStatus = "green" | "yellow" | "red";
-export type AnomalyTier = "normal" | "unlabeled" | "maybe" | "high";
+export type AnomalyTier = "normal" | "unlabeled" | "maybe" | "high" | "below";
 
 export interface Summary {
   source: string;
@@ -11,6 +11,7 @@ export interface Summary {
     unlabeled: number;
     maybe_anomaly: number;
     high_confidence_anomaly: number;
+    below_threshold: number;
   };
   thresholds: {
     high_confidence_min_prob: number;

@@ -26,7 +26,7 @@ function Card({
 export function StatCards({ summary }: { summary: Summary }) {
   const { counts } = summary;
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Card
         title="Non-anomalies"
         value={counts.normal}
@@ -34,15 +34,9 @@ export function StatCards({ summary }: { summary: Summary }) {
         accent="bg-status-green"
       />
       <Card
-        title="Unlabeled"
-        value={counts.unlabeled}
-        subtitle="No mapped userclass for srcIP"
-        accent="bg-status-unlabeled"
-      />
-      <Card
         title="Maybe anomalies"
         value={counts.maybe_anomaly}
-        subtitle="Misclassified, lower model confidence"
+        subtitle={`Every misclassification below ${(summary.thresholds.high_confidence_min_prob * 100).toFixed(0)}% confidence`}
         accent="bg-status-yellow"
       />
       <Card
@@ -54,7 +48,7 @@ export function StatCards({ summary }: { summary: Summary }) {
       <Card
         title="Flows scored"
         value={counts.rows_total}
-        subtitle="All processed_data rows, including unlabeled"
+        subtitle="Labeled flows with a mapped userclass"
         accent="bg-uh-gold"
       />
     </div>

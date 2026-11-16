@@ -3,7 +3,6 @@ import type { Summary } from "../types";
 
 const COLORS = {
   normal: "#2D6A4F",
-  unlabeled: "#64748B",
   maybe: "#B8860B",
   high: "#9B2335",
 };
@@ -20,11 +19,6 @@ export function TierDonut({ summary }: { summary: Summary }) {
       color: COLORS.normal,
     },
     {
-      name: "Unlabeled",
-      value: summary.counts.unlabeled,
-      color: COLORS.unlabeled,
-    },
-    {
       name: "Maybe",
       value: summary.counts.maybe_anomaly,
       color: COLORS.maybe,
@@ -34,7 +28,12 @@ export function TierDonut({ summary }: { summary: Summary }) {
       value: summary.counts.high_confidence_anomaly,
       color: COLORS.high,
     },
-  ];
+    {
+      name: "Under maybe threshold",
+      value: summary.counts.below_threshold,
+      color: "#94A3B8",
+    },
+  ].filter((segment) => segment.value > 0 || segment.name !== "Under maybe threshold");
 
   const normalPct = total > 0 ? (summary.counts.normal / total) * 100 : 0;
 
@@ -49,7 +48,7 @@ export function TierDonut({ summary }: { summary: Summary }) {
     <div className="rounded-xl border border-uh-green/10 bg-white p-5 shadow-card">
       <h3 className="text-sm font-semibold text-uh-green">Outcome mix</h3>
       <p className="mt-1 text-xs text-uh-slate/60">
-        All evaluated test flows ({total.toLocaleString()})
+        Labeled flows ({total.toLocaleString()})
       </p>
 
       <div className="relative mt-2 h-56">

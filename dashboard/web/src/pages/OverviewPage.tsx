@@ -1,8 +1,17 @@
+import { useMemo, useState } from "react";
 import type { AnomalyRow, Metrics, Summary } from "../types";
 import { StatCards } from "../components/StatCards";
 import { StatusBanner } from "../components/StatusBanner";
 import { ConfusionChart } from "../components/ConfusionChart";
+import { ThresholdControls } from "../components/ThresholdControls";
 import { TierDonut } from "../components/TierDonut";
+import {
+  applyThresholds,
+  clampThresholds,
+  loadStoredThresholds,
+  storeThresholds,
+  type Thresholds,
+} from "../lib/thresholds";
 
 export function OverviewPage({
   summary,
@@ -13,10 +22,39 @@ export function OverviewPage({
   metrics: Metrics;
   anomalies: AnomalyRow[];
 }) {
+  const defaults = useMemo<Thresholds>(
+    () => ({
+      maybeMin: summary.thresholds.low_confidence_min_prob,
+      highMin: summary.thresholds.high_confidence_min_prob,
+    }),
+    [summary],
+  );
+  const [thresholds, setThresholds] = useState<Thresholds>(() =>
+    loadStoredThresholds({
+      maybeMin: summary.thresholds.low_confidence_min_prob,
+      highMin: summary.thresholds.high_confidence_min_prob,
+    }),
+  );
+  const view = useMemo(
+    () => applyThresholds(summary, anomalies, thresholds),
+    [summary, anomalies, thresholds],
+  );
+
+  function updateThresholds(next: Thresholds) {
+    const clamped = clampThresholds(next);
+    setThresholds(clamped);
+    storeThresholds(clamped);
+  }
+
   return (
     <div className="space-y-6">
-      <StatusBanner summary={summary} />
-      <StatCards summary={summary} />
+      <ThresholdControls
+        thresholds={thresholds}
+        defaults={defaults}
+        onChange={updateThresholds}
+      />
+      <StatusBanner summary={view.summary} />
+      <StatCards summary={view.summary} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-uh-green/10 bg-white p-5 shadow-card lg:col-span-1">
@@ -39,11 +77,11 @@ export function OverviewPage({
           </dl>
         </div>
         <div className="lg:col-span-2">
-          <TierDonut summary={summary} />
+          <TierDonut summary={view.summary} />
         </div>
       </div>
 
-      <ConfusionChart pairs={metrics.misclassification_pairs} anomalies={anomalies} />
+      <ConfusionChart pairs={metrics.misclassification_pairs} anomalies={view.anomalies} />
     </div>
   );
 }

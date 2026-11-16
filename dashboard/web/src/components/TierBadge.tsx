@@ -20,6 +20,10 @@ const MAP: Record<
     label: "Unlabeled",
     className: "bg-status-unlabeled/15 text-status-unlabeled ring-status-unlabeled/30",
   },
+  below: {
+    label: "Below",
+    className: "bg-uh-slate/10 text-uh-slate ring-uh-slate/20",
+  },
 };
 
 export function TierBadge({ tier }: { tier: AnomalyTier }) {

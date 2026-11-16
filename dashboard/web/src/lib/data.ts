@@ -9,9 +9,20 @@ export function loadDashboardData(): {
   anomalies: AnomalyRow[];
   metrics: Metrics;
 } {
-  const anomalies = (anomaliesJson as { rows: AnomalyRow[] }).rows;
+  const anomalies = (anomaliesJson as { rows: AnomalyRow[] }).rows.filter(
+    (row) => row.anomaly_tier !== "unlabeled" && row.true_userclass !== "unlabeled",
+  );
+  const summary = summaryJson as Summary;
+  const unlabeled = summary.counts.unlabeled ?? 0;
   return {
-    summary: summaryJson as Summary,
+    summary: {
+      ...summary,
+      counts: {
+        ...summary.counts,
+        unlabeled: 0,
+        rows_total: Math.max(0, summary.counts.rows_total - unlabeled),
+      },
+    },
     anomalies,
     metrics: metricsJson as Metrics,
   };

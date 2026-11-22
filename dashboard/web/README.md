@@ -1,6 +1,8 @@
 # SCIPE Flow Monitor (UH Mānoa)
 
-React dashboard for network flow classification anomalies. Data comes from `../data/*.json` (generate with `python scripts/export_dashboard_snapshot.py` from the repo root).
+React dashboard for network flow classification anomalies. Data comes from `../data/*.json` (generate with `python scripts/export_dashboard_snapshot.py` from the repo root). See the repository README for the preprocessing and classification pipeline.
+
+Pages: Overview (status, counts, and a browser-only confidence cutoff), Anomalies (grouped by source IP), and Class patterns.
 
 ## Run locally
 

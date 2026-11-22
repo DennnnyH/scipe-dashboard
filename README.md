@@ -43,15 +43,25 @@ dashboard/web  (Vite + React, http://localhost:5173)
 
 Each run replaces the previous snapshot. The dashboard does not keep earlier days. Counts grow only because preprocessing concatenates every CSV still in `processed_data`. Flows with no IP match are dropped. The anomaly table is the current test split, so the same flow can appear or disappear on the next run.
 
-An anomaly is a test row whose predicted class does not match the mapped `userclass`.
+An anomaly is a test row whose predicted class does not match the mapped `userclass`. The export script marks a wrong row as high confidence when the model’s top probability is at least 0.85, and as maybe otherwise.
+
+The Overview page has a slider that changes that cutoff in the browser (saved in `localStorage`). Moving it re-tiers the current snapshot; it does not retrain the model. Reset restores 85%.
 
 | Tier | Rule |
 |------|------|
 | Normal | Prediction matches the label |
-| Maybe | Wrong, and the model’s top probability is under 0.85 |
-| High confidence | Wrong, and the top probability is at least 0.85 |
+| Maybe | Wrong, and the top probability is under the cutoff |
+| High confidence | Wrong, and the top probability is at least the cutoff |
 
 Overall status is green when both anomaly counts are zero, yellow when only “maybe” rows exist, and red when any high-confidence anomaly exists.
+
+The dashboard has three pages:
+
+| Page | What it shows |
+|------|----------------|
+| Overview | Threshold slider, status banner, counts, model accuracy, and a tier chart |
+| Anomalies | Misclassified flows grouped by source IP; pick an address to filter the table and open one flow |
+| Class patterns | True-class to predicted-class counts from the export |
 
 ## What you need
 
@@ -77,7 +87,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The pages are Overview, Anomalies, and Class patterns. They read `dashboard/data/*.json` through Vite. After a pipeline run, refresh the browser if the numbers do not update.
+Open http://localhost:5173. The pages read `dashboard/data/*.json` through Vite. After a pipeline run, refresh the browser if the numbers do not update. The threshold slider is local to the browser and is not written back to the JSON.
 
 Watcher:
 

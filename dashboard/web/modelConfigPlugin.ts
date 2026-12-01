@@ -1,0 +1,131 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Connect, Plugin, ViteDevServer } from "vite";
+
+const MODEL_EXTENSIONS = new Set([".joblib", ".pkl", ".pickle"]);
+const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(WEB_DIR, "../..");
+const MODELS_DIR = path.join(REPO_ROOT, "trained_models");
+const CONFIG_PATH = path.resolve(WEB_DIR, "../model-config.json");
+const DEFAULT_MODEL = "user_classification_model.joblib";
+
+type ModelConfig = {
+  directory: string;
+  model: string;
+};
+
+function readConfig(): ModelConfig {
+  const fallback: ModelConfig = {
+    directory: MODELS_DIR,
+    model: fs.existsSync(path.join(MODELS_DIR, DEFAULT_MODEL)) ? DEFAULT_MODEL : "",
+  };
+  if (!fs.existsSync(CONFIG_PATH)) return fallback;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")) as Partial<ModelConfig>;
+    return {
+      directory: typeof parsed.directory === "string" && parsed.directory ? parsed.directory : fallback.directory,
+      model: typeof parsed.model === "string" ? parsed.model : fallback.model,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function listModels(directory: string): { directory: string; models: string[] } {
+  const resolved = path.resolve(directory);
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    const error = new Error("Directory not found");
+    (error as Error & { status: number }).status = 404;
+    throw error;
+  }
+  const models = fs
+    .readdirSync(resolved)
+    .filter((name) => MODEL_EXTENSIONS.has(path.extname(name).toLowerCase()))
+    .filter((name) => {
+      try {
+        return fs.statSync(path.join(resolved, name)).isFile();
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => a.localeCompare(b));
+  return { directory: resolved, models };
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function attach(server: { middlewares: Connect.Server }) {
+  server.middlewares.use(async (req, res, next) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/api/model-config" && req.method === "GET") {
+      sendJson(res, 200, readConfig());
+      return;
+    }
+    if (url.pathname === "/api/models" && req.method === "GET") {
+      const directory = url.searchParams.get("directory") ?? "";
+      if (!directory.trim()) {
+        sendJson(res, 400, { error: "Enter a directory path." });
+        return;
+      }
+      try {
+        sendJson(res, 200, listModels(directory));
+      } catch (error) {
+        const status = (error as { status?: number }).status ?? 500;
+        sendJson(res, status, { error: error instanceof Error ? error.message : "Could not list models" });
+      }
+      return;
+    }
+    if (url.pathname === "/api/model-config" && req.method === "POST") {
+      try {
+        const body = JSON.parse(await readBody(req)) as Partial<ModelConfig>;
+        const directory = typeof body.directory === "string" ? body.directory.trim() : "";
+        const model = typeof body.model === "string" ? body.model.trim() : "";
+        if (!directory || !model) {
+          sendJson(res, 400, { error: "Choose a directory and a model." });
+          return;
+        }
+        const listed = listModels(directory);
+        if (!listed.models.includes(model)) {
+          sendJson(res, 400, { error: "That model is not in the selected directory." });
+          return;
+        }
+        const saved: ModelConfig = { directory: listed.directory, model };
+        fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
+        fs.writeFileSync(CONFIG_PATH, JSON.stringify(saved, null, 2) + "\n");
+        sendJson(res, 200, saved);
+      } catch (error) {
+        const status = (error as { status?: number }).status ?? 400;
+        sendJson(res, status, { error: error instanceof Error ? error.message : "Could not save config" });
+      }
+      return;
+    }
+    next();
+  });
+}
+
+export function modelConfigPlugin(): Plugin {
+  return {
+    name: "model-config",
+    configureServer(server: ViteDevServer) {
+      attach(server);
+    },
+    configurePreviewServer(server) {
+      attach(server);
+    },
+  };
+}

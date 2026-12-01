@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ModelSettings } from "./components/ModelSettings";
 import { Sidebar } from "./components/Sidebar";
 import { loadDashboardData } from "./lib/data";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
@@ -17,6 +18,17 @@ const TITLES: Record<PageId, string> = {
 export default function App() {
   const [page, setPage] = useState<PageId>("overview");
   const [collapsed, setCollapsed] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeModel, setActiveModel] = useState("");
+
+  useEffect(() => {
+    fetch("/api/model-config")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((config: { model?: string } | null) => {
+        if (config?.model) setActiveModel(config.model);
+      })
+      .catch(() => undefined);
+  }, []);
 
   return (
     <div className="flex min-h-screen">
@@ -36,10 +48,21 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs">
+              {activeModel && (
+                <span className="max-w-[16rem] truncate rounded-full bg-uh-green/10 px-3 py-1 font-medium text-uh-green" title={activeModel}>
+                  {activeModel}
+                </span>
+              )}
               <span className="rounded-full bg-uh-gold/30 px-3 py-1 font-medium text-uh-green-dark">
                 IT monitoring
               </span>
-              <span className="text-uh-slate/50">Evaluation snapshot</span>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="rounded-lg border border-uh-green/20 px-3 py-1.5 font-medium text-uh-green hover:bg-uh-green/5"
+              >
+                Settings
+              </button>
             </div>
           </div>
         </header>
@@ -53,6 +76,11 @@ export default function App() {
           )}
         </main>
       </div>
+      <ModelSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        onSaved={(config) => setActiveModel(config.model)}
+      />
     </div>
   );
 }

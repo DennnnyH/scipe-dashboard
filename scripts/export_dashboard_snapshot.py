@@ -23,7 +23,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = REPO_ROOT / "downloaded_data" / "processed_data"
 IP_MAP_PATH = REPO_ROOT / "ip_user_map-v1.csv"
 IP_MAP_EXTRA_PATH = REPO_ROOT / "HiloFlowIPMissingMap.csv"
-MODEL_PATH = REPO_ROOT / "user_classification_model.joblib"
+DEFAULT_MODEL_PATH = REPO_ROOT / "trained_models" / "user_classification_model.joblib"
+CONFIG_PATH = REPO_ROOT / "dashboard" / "model-config.json"
 OUT_DIR = REPO_ROOT / "dashboard" / "data"
 
 HIGH_CONF_THRESHOLD = 0.85
@@ -133,11 +134,25 @@ def transform_features(df: pd.DataFrame, bundle: dict) -> np.ndarray:
     return pd.DataFrame(scaled, columns=columns)
 
 
-def main() -> None:
-    if not MODEL_PATH.exists():
-        raise SystemExit(f"Missing model: {MODEL_PATH}")
+def resolve_model_path() -> Path:
+    if CONFIG_PATH.is_file():
+        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        directory = Path(str(config.get("directory") or "")).expanduser()
+        model_name = str(config.get("model") or "")
+        if directory.as_posix() not in ("", ".") and model_name:
+            candidate = (directory / model_name).resolve()
+            if candidate.is_file() and candidate.parent == directory.resolve():
+                return candidate
+            raise SystemExit(f"Configured model is missing: {candidate}")
+    if not DEFAULT_MODEL_PATH.exists():
+        raise SystemExit(f"Missing model: {DEFAULT_MODEL_PATH}")
+    return DEFAULT_MODEL_PATH
 
-    bundle = joblib.load(MODEL_PATH)
+
+def main() -> None:
+    model_path = resolve_model_path()
+
+    bundle = joblib.load(model_path)
     model = bundle["model"]
     target_encoder = bundle["target_encoder"]
 
@@ -168,10 +183,11 @@ def main() -> None:
     summary = {
         "source": (
             f"{len(files)} files in downloaded_data/processed_data scored by "
-            "user_classification_model.joblib"
+            f"{model_path.name}"
         ),
         "files": files,
         "model": bundle.get("model_name", type(model).__name__),
+        "model_file": str(model_path),
         "status": overall_status(counts),
         "counts": counts,
         "thresholds": {

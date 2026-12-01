@@ -1,7 +1,7 @@
 """
 Watch downloaded_data/processed_data and, after new or changed CSVs settle,
 run scripts/export_dashboard_snapshot.py (score every CSV with
-user_classification_model.joblib and write dashboard/data/*.json).
+the model in dashboard/model-config.json and write dashboard/data/*.json).
 
 Start from the repo root:
 

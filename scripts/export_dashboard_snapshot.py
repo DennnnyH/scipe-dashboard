@@ -121,13 +121,21 @@ def transform_features(df: pd.DataFrame, bundle: dict) -> np.ndarray:
         raise SystemExit(f"CSV is missing model features: {absent}")
 
     encoders = bundle["label_encoders"]
-    medians = bundle["missing_values"]
+    medians = bundle.get("missing_values") or {}
+
+    def median_for(column: str) -> float:
+        value = medians.get(column, 0)
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+
     frame = pd.DataFrame(index=df.index)
     for column in columns:
         if column in encoders:
-            frame[column] = encode_column(df[column], encoders[column], medians[column])
+            frame[column] = encode_column(df[column], encoders[column], median_for(column))
         else:
-            frame[column] = pd.to_numeric(df[column], errors="coerce").fillna(medians[column])
+            frame[column] = pd.to_numeric(df[column], errors="coerce").fillna(median_for(column))
 
     del missing
     scaled = bundle["scaler"].transform(frame[columns])

@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { ModelSettings } from "./components/ModelSettings";
 import { Sidebar } from "./components/Sidebar";
-import { loadDashboardData } from "./lib/data";
+import { fetchDashboardData, loadDashboardData, type DashboardData } from "./lib/data";
 import { AnomaliesPage } from "./pages/AnomaliesPage";
 import { ConfusionPage } from "./pages/ConfusionPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import type { PageId } from "./types";
-
-const { summary, anomalies, metrics } = loadDashboardData();
 
 const TITLES: Record<PageId, string> = {
   overview: "Overview",
@@ -20,6 +18,18 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeModel, setActiveModel] = useState("");
+  const [data, setData] = useState<DashboardData>(() => loadDashboardData());
+  const [scoreError, setScoreError] = useState("");
+
+  async function refreshDashboard(model: string) {
+    setActiveModel(model);
+    setScoreError("");
+    try {
+      setData(await fetchDashboardData());
+    } catch (error) {
+      setScoreError(error instanceof Error ? error.message : "Could not reload the scored data.");
+    }
+  }
 
   useEffect(() => {
     fetch("/api/model-config")
@@ -67,19 +77,26 @@ export default function App() {
           </div>
         </header>
         <main className="flex-1 p-6">
-          {page === "overview" && (
-            <OverviewPage summary={summary} metrics={metrics} anomalies={anomalies} />
+          {scoreError && (
+            <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {scoreError}
+            </p>
           )}
-          {page === "anomalies" && <AnomaliesPage anomalies={anomalies} />}
+          {page === "overview" && (
+            <OverviewPage summary={data.summary} metrics={data.metrics} anomalies={data.anomalies} />
+          )}
+          {page === "anomalies" && <AnomaliesPage anomalies={data.anomalies} />}
           {page === "confusion" && (
-            <ConfusionPage metrics={metrics} anomalies={anomalies} />
+            <ConfusionPage metrics={data.metrics} anomalies={data.anomalies} />
           )}
         </main>
       </div>
       <ModelSettings
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        onSaved={(config) => setActiveModel(config.model)}
+        onSaved={(config) => {
+          void refreshDashboard(config.model);
+        }}
       />
     </div>
   );

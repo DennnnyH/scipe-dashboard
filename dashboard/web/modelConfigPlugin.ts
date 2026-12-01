@@ -1,3 +1,4 @@
+import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -9,6 +10,8 @@ const WEB_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(WEB_DIR, "../..");
 const MODELS_DIR = path.join(REPO_ROOT, "trained_models");
 const CONFIG_PATH = path.resolve(WEB_DIR, "../model-config.json");
+const DATA_DIR = path.resolve(WEB_DIR, "../data");
+const EXPORT_SCRIPT = path.join(REPO_ROOT, "scripts", "export_dashboard_snapshot.py");
 const DEFAULT_MODEL = "user_classification_model.joblib";
 
 type ModelConfig = {
@@ -66,6 +69,36 @@ function listModels(directory: string): { directory: string; models: string[] } 
   return { directory: portableDirectory(resolved), models };
 }
 
+function scoreFlows(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("python", [EXPORT_SCRIPT], { cwd: REPO_ROOT });
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error("Scoring timed out."));
+    }, 5 * 60 * 1000);
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(stderr.trim() || `Scoring failed (${code})`));
+    });
+  });
+}
+
+function readDashboard() {
+  const summary = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "summary.json"), "utf8"));
+  const anomalies = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "anomalies.json"), "utf8"));
+  const metrics = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "metrics.json"), "utf8"));
+  return { summary, anomalies, metrics };
+}
+
 function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
@@ -84,6 +117,14 @@ function readBody(req: IncomingMessage): Promise<string> {
 function attach(server: { middlewares: Connect.Server }) {
   server.middlewares.use(async (req, res, next) => {
     const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/api/dashboard" && req.method === "GET") {
+      try {
+        sendJson(res, 200, readDashboard());
+      } catch (error) {
+        sendJson(res, 500, { error: error instanceof Error ? error.message : "Could not read dashboard data" });
+      }
+      return;
+    }
     if (url.pathname === "/api/model-config" && req.method === "GET") {
       sendJson(res, 200, readConfig());
       return;
@@ -119,6 +160,7 @@ function attach(server: { middlewares: Connect.Server }) {
         const saved: ModelConfig = { directory: listed.directory, model };
         fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
         fs.writeFileSync(CONFIG_PATH, JSON.stringify(saved, null, 2) + "\n");
+        await scoreFlows();
         sendJson(res, 200, saved);
       } catch (error) {
         const status = (error as { status?: number }).status ?? 400;

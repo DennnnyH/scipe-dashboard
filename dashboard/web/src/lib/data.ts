@@ -4,15 +4,20 @@ import summaryJson from "@data/summary.json";
 import anomaliesJson from "@data/anomalies.json";
 import metricsJson from "@data/metrics.json";
 
-export function loadDashboardData(): {
+export type DashboardData = {
   summary: Summary;
   anomalies: AnomalyRow[];
   metrics: Metrics;
-} {
-  const anomalies = (anomaliesJson as { rows: AnomalyRow[] }).rows.filter(
+};
+
+export function normalizeDashboard(
+  summary: Summary,
+  anomalyRows: AnomalyRow[],
+  metrics: Metrics,
+): DashboardData {
+  const anomalies = anomalyRows.filter(
     (row) => row.anomaly_tier !== "unlabeled" && row.true_userclass !== "unlabeled",
   );
-  const summary = summaryJson as Summary;
   const unlabeled = summary.counts.unlabeled ?? 0;
   return {
     summary: {
@@ -24,6 +29,26 @@ export function loadDashboardData(): {
       },
     },
     anomalies,
-    metrics: metricsJson as Metrics,
+    metrics,
   };
+}
+
+export function loadDashboardData(): DashboardData {
+  return normalizeDashboard(
+    summaryJson as unknown as Summary,
+    (anomaliesJson as { rows: AnomalyRow[] }).rows,
+    metricsJson as Metrics,
+  );
+}
+
+export async function fetchDashboardData(): Promise<DashboardData> {
+  const response = await fetch("/api/dashboard");
+  const body = (await response.json()) as {
+    summary: Summary;
+    anomalies: { rows: AnomalyRow[] };
+    metrics: Metrics;
+    error?: string;
+  };
+  if (!response.ok) throw new Error(body.error || "Could not load scored dashboard data.");
+  return normalizeDashboard(body.summary, body.anomalies.rows, body.metrics);
 }

@@ -109,8 +109,7 @@ export function ModelSettings({ open, onClose, onSaved }: ModelSettingsProps) {
           Model settings
         </h2>
         <p className="mt-1 text-sm text-uh-slate/70">
-          Point at a folder of saved models. The path and the model you pick are written to{" "}
-          <span className="font-medium">dashboard/model-config.json</span>. The scoring script uses that file the next time it runs.
+          Choose a saved model. Saving scores the processed flows with that model and refreshes the dashboard.
         </p>
 
         <form
@@ -179,7 +178,7 @@ export function ModelSettings({ open, onClose, onSaved }: ModelSettingsProps) {
               disabled={saving || !model}
               className="rounded-lg bg-uh-green px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? "Scoring flows…" : "Save and score"}
             </button>
           </div>
         </form>

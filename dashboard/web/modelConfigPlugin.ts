@@ -69,9 +69,9 @@ function listModels(directory: string): { directory: string; models: string[] } 
   return { directory: portableDirectory(resolved), models };
 }
 
-function scoreFlows(): Promise<void> {
+function runExport(command: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn("python", [EXPORT_SCRIPT], { cwd: REPO_ROOT });
+    const child = spawn(command, [EXPORT_SCRIPT], { cwd: REPO_ROOT });
     let stderr = "";
     const timer = setTimeout(() => {
       child.kill();
@@ -89,6 +89,13 @@ function scoreFlows(): Promise<void> {
       if (code === 0) resolve();
       else reject(new Error(stderr.trim() || `Scoring failed (${code})`));
     });
+  });
+}
+
+function scoreFlows(): Promise<void> {
+  return runExport("python").catch((error: NodeJS.ErrnoException) => {
+    if (error?.code === "ENOENT") return runExport("python3");
+    throw error;
   });
 }
 

@@ -138,6 +138,8 @@ def resolve_model_path() -> Path:
     if CONFIG_PATH.is_file():
         config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         directory = Path(str(config.get("directory") or "")).expanduser()
+        if not directory.is_absolute():
+            directory = REPO_ROOT / directory
         model_name = str(config.get("model") or "")
         if directory.as_posix() not in ("", ".") and model_name:
             candidate = (directory / model_name).resolve()

@@ -16,16 +16,28 @@ type ModelConfig = {
   model: string;
 };
 
+function resolveDirectory(directory: string): string {
+  const trimmed = directory.trim();
+  return path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(REPO_ROOT, trimmed);
+}
+
+function portableDirectory(resolved: string): string {
+  const relative = path.relative(REPO_ROOT, resolved);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return resolved;
+  return relative.split(path.sep).join("/");
+}
+
 function readConfig(): ModelConfig {
   const fallback: ModelConfig = {
-    directory: MODELS_DIR,
+    directory: portableDirectory(MODELS_DIR),
     model: fs.existsSync(path.join(MODELS_DIR, DEFAULT_MODEL)) ? DEFAULT_MODEL : "",
   };
   if (!fs.existsSync(CONFIG_PATH)) return fallback;
   try {
     const parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")) as Partial<ModelConfig>;
+    const stored = typeof parsed.directory === "string" ? parsed.directory.trim() : "";
     return {
-      directory: typeof parsed.directory === "string" && parsed.directory ? parsed.directory : fallback.directory,
+      directory: stored ? portableDirectory(resolveDirectory(stored)) : fallback.directory,
       model: typeof parsed.model === "string" ? parsed.model : fallback.model,
     };
   } catch {
@@ -34,7 +46,7 @@ function readConfig(): ModelConfig {
 }
 
 function listModels(directory: string): { directory: string; models: string[] } {
-  const resolved = path.resolve(directory);
+  const resolved = resolveDirectory(directory);
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
     const error = new Error("Directory not found");
     (error as Error & { status: number }).status = 404;
@@ -51,7 +63,7 @@ function listModels(directory: string): { directory: string; models: string[] } 
       }
     })
     .sort((a, b) => a.localeCompare(b));
-  return { directory: resolved, models };
+  return { directory: portableDirectory(resolved), models };
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown) {

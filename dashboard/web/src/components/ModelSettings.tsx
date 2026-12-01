@@ -133,7 +133,7 @@ export function ModelSettings({ open, onClose, onSaved }: ModelSettingsProps) {
                 }
               }}
               className="mt-1 w-full rounded-lg border border-uh-green/20 px-3 py-2 text-sm text-uh-slate outline-none focus:border-uh-green"
-              placeholder="C:\path\to\models"
+              placeholder="trained_models"
               autoFocus
             />
           </label>
